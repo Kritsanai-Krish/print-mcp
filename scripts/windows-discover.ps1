@@ -21,8 +21,13 @@ $result = foreach ($q in (Get-Printer)) {
     $virtual = ($port -in @('PORTPROMPT:', 'nul:', 'FILE:', 'XPSPort:')) -or
                ($q.DriverName -match 'PDF|XPS|OneNote|Fax|Send to|Image Writer|Document Writer')
     $cim = $cimByName[$q.Name]
+    # Only probe driver caps for local/virtual queues. Reading PrinterSettings capability
+    # properties for a network printer makes winspool open a live device connection, which
+    # pops an always-on-top "Waiting for printer connection..." modal and blocks when the
+    # device is offline or asleep; network printers report capabilities over IPP instead.
+    $local = $virtual -or ($port -match '^(USB|LPT|COM|DOT4)')
     $caps = $null
-    try {
+    if ($local) { try {
         $s = New-Object System.Drawing.Printing.PrinterSettings
         $s.PrinterName = $q.Name
         if ($s.IsValid) {
@@ -42,7 +47,7 @@ $result = foreach ($q in (Get-Printer)) {
         }
     } catch {
         [Console]::Error.WriteLine("caps failed for $($q.Name): $($_.Exception.Message)")
-    }
+    } }
     [ordered]@{
         name = [string]$q.Name
         driver = [string]$q.DriverName
